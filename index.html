@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>簡約待辦清單</title>
+  <style>
+    /* 1. CSS 樣式區：負責網頁的外觀與排版 */
+    :root {
+      --bg-color: #f4f6f8;
+      --card-bg: #ffffff;
+      --primary-color: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text-main: #1e293b;
+      --text-muted: #94a3b8;
+      --border-color: #e2e8f0;
+      --danger-color: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      display: flex;
+      justify-content: center;
+      padding: 60px 20px;
+      min-height: 100vh;
+    }
+
+    .container {
+      background: var(--card-bg);
+      width: 100%;
+      max-width: 480px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.05);
+      padding: 32px;
+      height: fit-content;
+    }
+
+    header {
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: 24px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 14px;
+      color: var(--text-muted);
+    }
+
+    /* 輸入區塊 */
+    .input-group {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      padding: 12px 16px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--primary-color);
+    }
+
+    button.add-btn {
+      background-color: var(--primary-color);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 0 20px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button.add-btn:hover {
+      background-color: var(--primary-hover);
+    }
+
+    /* 清單列表 */
+    ul {
+      list-style: none;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-color);
+      transition: opacity 0.2s;
+    }
+
+    li:last-child {
+      border-bottom: none;
+    }
+
+    .todo-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex: 1;
+      cursor: pointer;
+    }
+
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--primary-color);
+      cursor: pointer;
+    }
+
+    .todo-text {
+      font-size: 15px;
+      line-height: 1.4;
+      word-break: break-all;
+    }
+
+    /* 已完成狀態 */
+    li.completed .todo-text {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    button.delete-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      transition: all 0.2s;
+    }
+
+    button.delete-btn:hover {
+      color: var(--danger-color);
+      background-color: #fee2e2;
+    }
+
+    /* 底部統計與清除 */
+    .footer {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .clear-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .clear-btn:hover {
+      color: var(--text-main);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 2. HTML 結構區：負責網頁的骨架與元件 -->
+  <div class="container">
+    <header>
+      <h1>今日待辦</h1>
+      <p class="subtitle" id="dateDisplay"></p>
+    </header>
+
+    <div class="input-group">
+      <input type="text" id="todoInput" placeholder="輸入新的待辦事項，按 Enter 新增...">
+      <button class="add-btn" id="addBtn">新增</button>
+    </div>
+
+    <ul id="todoList"></ul>
+
+    <div class="footer">
+      <span id="taskCount">剩餘 0 項任務</span>
+      <button class="clear-btn" id="clearCompletedBtn">清除已完成</button>
+    </div>
+  </div>
+
+  <script>
+    // 3. JavaScript 邏輯區：負責互動行為與資料儲存
+    const todoInput = document.getElementById('todoInput');
+    const addBtn = document.getElementById('addBtn');
+    const todoList = document.getElementById('todoList');
+    const taskCount = document.getElementById('taskCount');
+    const clearCompletedBtn = document.getElementById('clearCompletedBtn');
+    const dateDisplay = document.getElementById('dateDisplay');
+
+    // 顯示今天日期
+    const today = new Date();
+    dateDisplay.textContent = today.toLocaleDateString('zh-TW', {
+      year: 'numeric', month: 'long', day: 'numeric', weekday: 'long'
+    });
+
+    // 從瀏覽器本機儲存空間讀取資料
+    let todos = JSON.parse(localStorage.getItem('mySimpleTodos')) || [];
+
+    // 儲存資料並重新渲染畫面
+    function saveAndRender() {
+      localStorage.setItem('mySimpleTodos', JSON.stringify(todos));
+      renderTodos();
+    }
+
+    // 渲染清單畫面
+    function renderTodos() {
+      todoList.innerHTML = '';
+      
+      todos.forEach((todo, index) => {
+        const li = document.createElement('li');
+        if (todo.completed) li.classList.add('completed');
+
+        li.innerHTML = `
+          <label class="todo-content">
+            <input type="checkbox" ${todo.completed ? 'checked' : ''} onchange="toggleTodo(${index})">
+            <span class="todo-text">${escapeHtml(todo.text)}</span>
+          </label>
+          <button class="delete-btn" onclick="deleteTodo(${index})" title="刪除">✕</button>
+        `;
+        todoList.appendChild(li);
+      });
+
+      // 更新剩餘任務數量
+      const remaining = todos.filter(t => !t.completed).length;
+      taskCount.textContent = `剩餘 ${remaining} 項任務`;
+    }
+
+    // 新增待辦事項
+    function addTodo() {
+      const text = todoInput.value.trim();
+      if (text === '') return;
+
+      todos.push({ text: text, completed: false });
+      todoInput.value = '';
+      saveAndRender();
+    }
+
+    // 切換完成狀態
+    window.toggleTodo = function(index) {
+      todos[index].completed = !todos[index].completed;
+      saveAndRender();
+    };
+
+    // 刪除單筆項目
+    window.deleteTodo = function(index) {
+      todos.splice(index, 1);
+      saveAndRender();
+    };
+
+    // 清除所有已完成項目
+    clearCompletedBtn.addEventListener('click', () => {
+      todos = todos.filter(t => !t.completed);
+      saveAndRender();
+    });
+
+    // 綁定按鈕與 Enter 鍵事件
+    addBtn.addEventListener('click', addTodo);
+    todoInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') addTodo();
+    });
+
+    // 防止輸入 HTML 標籤造成跑版
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // 網頁載入時初始化畫面
+    renderTodos();
+  </script>
+</body>
+</html>
